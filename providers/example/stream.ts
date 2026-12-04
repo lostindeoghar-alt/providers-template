@@ -1,3 +1,4 @@
+
 import { Stream, ProviderContext } from "../types";
 
 export const getStream = async function ({
@@ -13,19 +14,78 @@ export const getStream = async function ({
   providerContext: ProviderContext;
   isDownload?: boolean;
 }): Promise<Stream[]> {
-  // Use the link to fetch streaming sources
-  // If isDownload is true, you can place download-friendly/fast direct servers at the top.
-  // Omit streams with drm when isDownload is true (DRM playback is online-only).
-  // Return all applicable servers; the app uses the 1st server for quick download
-  // or lets the user choose from all returned servers in the download dialog.
-  // For ClearKey and license-server DRM examples, see docs/provider-drm.md.
-  // Add optional drm to a Stream result; no native DRM imports are needed here.
-  return [
-    {
-      server: "ExampleServer",
-      link: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
-      type: "m3u8",
-      quality: "1080",
-    },
-  ];
+
+  const { kvStore } = providerContext;
+
+  // Read provider settings
+  const manifestUrl =
+    (await kvStore.get<string>("manifestUrl")) || link;
+
+  const userAgent =
+    (await kvStore.get<string>("userAgent")) || "";
+
+  const cookie =
+    (await kvStore.get<string>("cookie")) || "";
+
+  const referer =
+    (await kvStore.get<string>("referer")) || "";
+
+  const origin =
+    (await kvStore.get<string>("origin")) || "";
+
+  const clearKeyId =
+    (await kvStore.get<string>("clearKeyId")) || "";
+
+  const clearKeyValue =
+    (await kvStore.get<string>("clearKeyValue")) || "";
+
+  const preferredQuality =
+    (await kvStore.get<string>("preferredQuality")) || "auto";
+
+  // Validate manifest URL
+  if (!manifestUrl || !/^https?:\/\//i.test(manifestUrl)) {
+    return [];
+  }
+
+  // Prepare HTTP headers
+  const headers: Record<string, string> = {};
+
+  if (userAgent) headers["User-Agent"] = userAgent;
+  if (cookie) headers["Cookie"] = cookie;
+  if (referer) headers["Referer"] = referer;
+  if (origin) headers["Origin"] = origin;
+
+  // Validate ClearKey values
+  const validKid = /^[a-fA-F0-9]{32}$/.test(clearKeyId);
+  const validKey = /^[a-fA-F0-9]{32}$/.test(clearKeyValue);
+
+  const hasClearKey = validKid && validKey;
+
+  // DRM configuration
+  const drm = hasClearKey
+    ? {
+        type: "clearkey" as const,
+        clearKeys: {
+          [clearKeyId.toLowerCase()]: clearKeyValue.toLowerCase(),
+        },
+      }
+    : undefined;
+
+  // DRM streams are not downloadable
+  if (isDownload && drm) {
+    return [];
+  }
+
+  // Return Live TV stream
+  const stream: Stream = {
+    server: "Live TV",
+    link: manifestUrl,
+    type: "mpd",
+    quality:
+      preferredQuality === "auto" ? "1080" : preferredQuality,
+    headers,
+    ...(drm ? { drm } : {}),
+  };
+
+  return [stream];
 };
