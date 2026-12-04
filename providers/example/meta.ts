@@ -7,26 +7,34 @@ export const getMeta = async function ({
   link: string;
   providerContext: ProviderContext;
 }): Promise<Info> {
-  // Fetch and parse metadata for the item using axios and cheerio
-  // const { axios, cheerio } = providerContext;
-  
+
+  let channelTitle = "Live TV Channel";
+
+  try {
+    const url = new URL(link);
+    channelTitle = url.hostname;
+  } catch {
+    channelTitle = "Live TV Channel";
+  }
+
   return {
-    title: "Example Content",
-    synopsis: "This is an example synopsis for the Vega App Provider Template. Once you have tested this, delete this example provider and create your own!",
-    image: "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba",
-    imdbId: "tt1234567",
-    type: "movie",
+    title: channelTitle,
+    synopsis: "Live television streaming channel.",
+    image: "",
+    imdbId: "",
+    type: "tv",
+
     linkList: [
       {
-        title: "Movie Links",
+        title: "Live TV",
         directLinks: [
           {
-            link: "https://example.com/stream-1",
-            title: "Play Movie",
+            title: "Watch Live",
+            link: link,
             type: "movie",
+            description: "Live TV Stream",
           },
         ],
-        quality: "1080p",
       },
     ],
   };
